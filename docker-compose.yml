@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: 'db_user'
+      POSTGRES_PASSWORD: 'password'
+    volumes:
+      - 'db:/var/lib/postgresql/data'
+
+  app:
+    image: even_test:development
+    build: .
+    volumes:
+      - .:/app
+    depends_on:
+      - db
+    ports:
+      - "3000:3000"
+
+volumes:
+  db:
