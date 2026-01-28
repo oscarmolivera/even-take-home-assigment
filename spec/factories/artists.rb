@@ -1,5 +1,5 @@
 FactoryBot.define do
   factory :artist do
-    name { "The Beatles" }
+    sequence(:name) { |n| "Artist #{n}" }
   end
 end

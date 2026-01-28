@@ -1,97 +1,183 @@
-# EVEN Programming Test
+# Music Releases API
 
-The goal of the EVEN programming test is to evaluate the programming abilities
-of candidates. The ideal candidate would know Ruby, JavaScript, or another language with
-great proficiency, be familiar with basic database and HTTP API principles, and able to
-write clean, maintainable code. This test gives candidates a chance to show these
-abilities.
+This is a Ruby on Rails application that provides a simple API for managing and querying music releases, including associated albums and artists. It supports filtering releases by past or upcoming dates, pagination, and nested serialization of related data.
 
-## Getting Your Environment Ready
+The app is designed as a backend API with a PostgreSQL database. It includes seed data generation, RSpec tests, and Docker support for easy development and deployment.
 
-You'll need a development computer with access to github.com. You'll also need to set up
-Docker CE (https://www.docker.com/community-edition), which is free.
+## Features
 
-### 1. Setup your environment
+- **API Endpoint**: Fetch releases with optional filters (`past` or `upcoming`) and pagination.
+- **Associations**: Releases are linked to albums (one-to-one) and artists (many-to-many).
+- **Serialization**: Responses include nested album details (name, duration) and artist lists.
+- **Scopes**: Custom scopes for past and upcoming releases based on `released_at`.
+- **Testing**: Comprehensive RSpec tests for the API controller, covering filtering, pagination, and edge cases.
+- **Seeding**: A script to generate sample data with Faker for artists, releases, and albums.
+- **Containerization**: Dockerfile and docker-compose for local development.
 
-Sample `Dockerfile` and `docker-compose.yml` files are included in this repo along with a
-basic scaffolded Rails application. There is a `Makefile` included for your convenience 
-that has sample commands for building and managing your application via the command line.
+## Requirements
 
-Please make sure you can bring up your app with `make up` well before the start of the
-interview. You should be able to run the tests if the basic setup works.
+- Ruby 3.2.2
+- Rails 7.0+
+- PostgreSQL
+- Docker (optional, for containerized setup)
+
+## Installation
+
+### Without Docker
+
+1. Clone the repository:
+
+   ``` ruby
+   git clone <repository-url>
+   cd <repository-directory>
+   ```
+
+2. Install dependencies:
+
+   ```ruby
+   bundle install
+   ```
+
+3. Set up the database:
+   - Create a `.env` file with your database credentials (using `dotenv-rails`):
+
+     ```ruby
+     DATABASE_URL=postgres://db_user:password@localhost:5432/music_releases_db
+     ```
+
+   - Create and migrate the database:
+
+     ```ruby
+     rails db:create
+     rails db:migrate
+     ```
+
+4. Seed the database with sample data:
+
+   ```ruby
+   rails db:seed
+   ```
+
+5. Start the server:
+
+   ```ruby
+   rails server
+   ```
+
+   The API will be available at `http://localhost:3000`.
+
+### With Docker
+
+1. Clone the repository (as above).
+
+2. Build and start the services:
+
+   ```ruby
+   docker-compose build
+   docker-compose up
+   ```
+
+3. In a new terminal, set up the database inside the container:
+
+   ```ruby
+   docker-compose exec app rails db:create
+   docker-compose exec app rails db:migrate
+   docker-compose exec app rails db:seed
+   ```
+
+4. The API will be available at `http://localhost:3000`.
+
+## Usage
+
+### API Endpoint
+
+- **GET /api/releases**
+  - Fetches a paginated list of releases, ordered by `released_at` descending.
+  - Query Parameters:
+    - `filter`: Optional. Values: `past` (releases before now) or `upcoming` (releases from now onward). Invalid values are ignored.
+    - `page`: Optional. Page number (default: 1).
+    - `per_page`: Optional. Items per page (default: 10, minimum: 1).
+  - Response Format: JSON with `meta` (pagination info) and `data` (array of releases).
+  - Example Response:
+
+    ```json
+    {
+      "meta": {
+        "page": 1,
+        "per_page": 10,
+        "total_pages": 1,
+        "total_count": 3
+      },
+      "data": [
+        {
+          "id": 1,
+          "name": "Upcoming Release",
+          "released_at": "2026-02-11T10:10:00Z",
+          "album": {
+            "id": 1,
+            "name": "New Album",
+            "duration_in_minutes": 55
+          },
+          "artists": [
+            {
+              "id": 2,
+              "name": "Artist B"
+            }
+          ]
+        },
+        // ... more releases
+      ]
+    }
+    ```
+
+  - Notes:
+    - If a release has no album, `album` is an empty object `{}`.
+    - If a release has no artists, `artists` is an empty array `[]`.
+
+### Example Requests
+
+- All releases: `GET http://localhost:3000/api/releases`
+- Past releases, page 2, 5 per page: `GET http://localhost:3000/api/releases?filter=past&page=2&per_page=5`
+- Upcoming releases: `GET http://localhost:3000/api/releases?filter=upcoming`
+
+## Database Schema
+
+- **artists**: Stores artist names.
+- **releases**: Stores release names and release dates.
+- **albums**: Stores album names, durations, linked to one artist and optionally one release.
+- **artist_releases**: Join table for many-to-many between artists and releases.
+
+Foreign keys ensure data integrity.
+
+## Testing
+
+Run the test suite with RSpec:
 
 ```bash
-$ make
-$ make build
-$ make dbcreate
-$ make test
+bundle exec rspec
 ```
 
-### 2. Populate the seeds file
+The tests cover:
 
-Before your coding interview, populate the `db/seeds.rb` file according to its
-requirements:
+- Default listing and ordering.
+- Nested data inclusion.
+- Pagination.
+- Filtering (past, upcoming, invalid).
+- Edge cases (releases without albums or artists).
 
-- There should be 20 artists with unique names
-- There should be 50 releases with release dates
-- Each release should have one album
-- Each album should belong to an artist and have a duration
-- Each release should have multiple artists associated (through artist_releases join table)
-- Some releases should have featured artists (collaborations)
+## Development Notes
 
-Seed the database: 
+- **Models**:
+  - `Release`: Has one album, many artists (via `artist_releases`).
+  - `Album`: Belongs to artist and optional release.
+- **Controller**: `Api::ReleasesController` handles indexing with private methods for filtering, pagination, metadata, and serialization.
+- **Seeding**: Generates 20 artists, 50 releases (25 past, 25 future), albums for each release, and random collaborations.
+- **Gems**: Includes `faker` for seeding, `factory_bot_rails` for tests, `pg` for PostgreSQL, etc.
 
-```bash
-make dbseed
-```
+## Contributing
 
-**NOTE:** During the interview, if your seed file is not ready, your interview may have
-to be rescheduled in order to provide adequate time for you to complete the other steps
-in the coding exercise.
+Feel free to open issues or pull requests. Ensure tests pass and follow Rails conventions.
 
-## Programming Assignment
+## License
 
-See [ASSIGNMENT.md](ASSIGNMENT.md) for the detailed programming assignment instructions.
-
-### FAQs
-
-If you need to use generators with docker:
-
-```bash
-docker-compose run app bundle exec rails scaffold users
-```
-
-Or, alternatively, you can "ssh" into the container (to exit, type `exit` or `ctrl + d`)
-
-```bash
-$ make bash
-$ bundle exec rails g scaffold users
-```
-
-**NOTE** since the generator runs inside of Docker (and this container runs as
-the `root` user), you will need to change the permissions of the generated
-files. The following command is added as a convenience and should be run after
-generated files are created to avoid "write permission" failures.
-
-```bash
-sudo chown -R $USER .
-```
-
-OR
-
-```bash
-make chown
-```
-
-## Evaluation Criteria
-
-When evaluating code, the following are among the factors considered:
-
-* Does it run?
-* Does it produce the correct output?
-* How did _you_ gain confidence your submission is correct?
-* Were appropriate algorithms and data structures chosen?
-* Was it well written? Are the source code and algorithms implemented cleanly?
-  Would we enjoy your code living along side our own?
-* Is it slow? For small to medium sized inputs, the processing delay should
-  probably not be noticeable.
+This project is open-source under the MIT License.
