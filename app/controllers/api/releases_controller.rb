@@ -5,10 +5,13 @@ class Api::ReleasesController < ApplicationController
     base = Release.includes(:album, :artists).order(released_at: :desc)
     filtered = apply_filter(base)
     paginated = paginate(filtered)
+    included_data = build_included(paginated)
+
   
     render json: {
       meta: meta(filtered),
-      data: serialize(paginated)
+      data: serialize(paginated),
+      included: included_data
     }
   end
 
@@ -68,5 +71,43 @@ class Api::ReleasesController < ApplicationController
         end
       }
     end
+  end
+
+  def build_included(releases)
+    included = []
+  
+    # Artists (unique)
+    artist_by_id = {}
+    releases.each do |release|
+      release.artists.each do |artist|
+        artist_by_id[artist.id] ||= {
+          type: "artists",
+          id: artist.id.to_s,
+          attributes: {
+            name: artist.name
+            # add created_at, etc. if you want
+          }
+        }
+      end
+    end
+    included.concat(artist_by_id.values)
+  
+    # Albums (unique) – optional but recommended
+    album_by_id = {}
+    releases.each do |release|
+      if release.album
+        album_by_id[release.album.id] ||= {
+          type: "albums",
+          id: release.album.id.to_s,
+          attributes: {
+            name: release.album.name,
+            duration_in_minutes: release.album.duration_in_minutes
+          }
+        }
+      end
+    end
+    included.concat(album_by_id.values)
+  
+    included
   end
 end
